@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  oracle-db:
+    image: container-registry.oracle.com/database/enterprise:12.2.0.1
+    container_name: oracle-db
+    environment:
+      - ORACLE_SID=ORCLCDB
+      - ORACLE_PDB=ORCLPDB1
+      - ORACLE_PWD=oracle123
+      - ORACLE_CHARACTERSET=AL32UTF8
+      - INIT_SGA_SIZE=2048
+      - INIT_PGA_SIZE=512
+      - ENABLE_ARCHIVELOG=true
+    ports:
+      - "1521:1521"
+      - "5500:5500"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - oracle-backup:/opt/oracle/backup
+      - ./oracle-init:/opt/oracle/scripts/setup
+      - ./oracle-startup:/opt/oracle/scripts/startup
+    shm_size: 2gb
+    healthcheck:
+      test: ["CMD", "sqlplus", "-L", "sys/oracle123@//localhost:1521/ORCLCDB as sysdba", "@healthcheck.sql"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  postgres-db:
+    image: postgres:16
+    container_name: postgres16
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=3543546454Duc!!
+      - POSTGRES_DB=maindb
+      
+      - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
+      
+      - POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale=en_US.UTF-8 --auth=scram-sha-256
+    command: >
+      postgres
+      -c max_connections=200
+      -c shared_buffers=1GB
+      -c work_mem=50MB
+      -c maintenance_work_mem=256MB
+      -c effective_cache_size=3GB
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  oracle-data:
+  oracle-backup:
+  postgres-data:
+
